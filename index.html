@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>СУПЕР ГОНКИ: МАДИНА</title>
+<style>
+body { margin: 0; background: #0b0e14; overflow: hidden; font-family: sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; }
+#gameCanvas { background: #1a1f29; border: 4px solid #00ffcc; box-shadow: 0 0 20px #00ffcc; max-width: 100%; max-height: 100vh; }
+#ui { position: absolute; top: 20px; color: #00ffcc; font-size: 26px; font-weight: bold; text-shadow: 2px 2px #000; font-family: monospace; text-align: center; width: 100%; pointer-events: none; }
+</style>
+</head>
+<body>
+
+<div id="ui">СОБРАНО МОНЕТ: <span id="score">0</span> EGP</div>
+<canvas id="gameCanvas" width="400" height="600"></canvas>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+const car = { x: 175, y: 480, w: 50, h: 90, speed: 8 };
+
+let score = 0;
+let gameOver = false;
+let obstacles = [];
+let coins = [];
+let roadOffset = 0;
+let speed = 5;
+
+// ИСПРАВЛЕНО: Добавлены координаты для генерации объектов по полосам
+const lanes =;
+
+const keys = { left: false, right: false };
+window.addEventListener("keydown", (e) => {
+if (e.key === "ArrowLeft" || e.key === "a" || e.key === "ф") keys.left = true;
+if (e.key === "ArrowRight" || e.key === "d" || e.key === "в") keys.right = true;
+});
+window.addEventListener("keyup", (e) => {
+if (e.key === "ArrowLeft" || e.key === "a" || e.key === "ф") keys.left = false;
+if (e.key === "ArrowRight" || e.key === "d" || e.key === "в") keys.right = false;
+});
+
+window.addEventListener("touchstart", (e) => {
+if (e.touches.length > 0) {
+const touchX = e.touches[0].clientX;
+if (touchX < window.innerWidth / 2) { if(car.x > 50) car.x -= 120; }
+else { if(car.x < 280) car.x += 120; }
+}
+});
+
+function spawnObjects() {
+if (Math.random() < 0.02) {
+let lane = lanes[Math.floor(Math.random() * lanes.length)];
+obstacles.push({ x: lane + 20, y: -60, w: 40, h: 50 });
+}
+if (Math.random() < 0.02) {
+let lane = lanes[Math.floor(Math.random() * lanes.length)];
+if (!obstacles.some(o => Math.abs(o.y - (-30)) < 100 && o.x === lane + 20)) {
+coins.push({ x: lane + 40, y: -30, r: 12 });
+}
+}
+}
+
+function update() {
+if (gameOver) return;
+
+if (keys.left && car.x > 25) car.x -= car.speed;
+if (keys.right && car.x < canvas.width - car.w - 25) car.x += car.speed;
+
+roadOffset += speed;
+if (roadOffset > 60) roadOffset = 0;
+
+for (let i = obstacles.length - 1; i >= 0; i--) {
+let o = obstacles[i];
+o.y += speed;
+
+if (car.x < o.x + o.w && car.x + car.w > o.x && car.y < o.y + o.h && car.y + car.h > o.y) {
+gameOver = true;
+alert("Авария на трассе! Собрано монет: " + score + " EGP");
+location.reload();
+}
+if (o.y > canvas.height) obstacles.splice(i, 1);
+}
+
+for (let i = coins.length - 1; i >= 0; i--) {
+let c = coins[i];
+c.y += speed;
+
+let distX = Math.abs(c.x - (car.x + car.w / 2));
+let distY = Math.abs(c.y - (car.y + car.h / 2));
+if (distX < (car.w / 2 + c.r) && distY < (car.h / 2 + c.r)) {
+coins.splice(i, 1);
+score += 50;
+document.getElementById("score").innerText = score;
+if (score % 300 === 0) speed += 0.5;
+continue;
+}
+if (c.y > canvas.height) coins.splice(i, 1);
+}
+
+spawnObjects();
+}
+
+function draw() {
+ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+ctx.fillStyle = "#282e3d";
+ctx.fillRect(20, 0, canvas.width - 40, canvas.height);
+
+ctx.fillStyle = "#ffffff";
+ctx.fillRect(20, 0, 6, canvas.height);
+ctx.fillRect(canvas.width - 26, 0, 6, canvas.height);
+
+ctx.fillStyle = "#ff9900";
+// ИСПРАВЛЕНО: Добавлены координаты для отрисовки линий разметки
+const linePositions =;
+for (let xPos of linePositions) {
+for (let y = -50 + roadOffset; y < canvas.height; y += 60) {
+ctx.fillRect(xPos, y, 4, 30);
+}
+}
+
+for (let c of coins) {
+ctx.beginPath();
+ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+ctx.fillStyle = "#ffd700";
+ctx.fill();
+ctx.lineWidth = 2;
+ctx.strokeStyle = "#b8860b";
+ctx.stroke();
+ctx.closePath();
+}
+
+ctx.fillStyle = "#ff2255";
+for (let o of obstacles) {
+ctx.fillRect(o.x, o.y, o.w, o.h);
+ctx.strokeStyle = "#990022";
+ctx.lineWidth = 3;
+ctx.strokeRect(o.x, o.y, o.w, o.h);
+}
+
+ctx.fillStyle = "#3d5a3d";
+ctx.fillRect(car.x, car.y, car.w, car.h);
+
+ctx.fillStyle = "#00d2ff";
+ctx.fillRect(car.x + 5, car.y + 20, car.w - 10, 25);
+
+ctx.fillStyle = "#ff0000";
+ctx.fillRect(car.x + 15, car.y + 5, car.w - 30, 8);
+}
+
+function loop() {
+update();
+draw();
+requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
+
